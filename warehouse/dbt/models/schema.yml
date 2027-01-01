@@ -1,0 +1,69 @@
+sources:
+  - name: bronze
+    description: Batches exactly as received, copied from PostgreSQL by change capture.
+    tables:
+      - name: inbox
+
+models:
+  - name: parsed_messages
+    description: Every received payload, read against the producer contract.
+  - name: quarantine
+    description: Payloads that break the contract, with the first rule they break.
+  - name: messages
+    description: Distinct valid messages. Contradicting ones are kept and marked.
+    columns:
+      - name: type
+        data_tests:
+          - accepted_values:
+              arguments: { values: [receipt, sale, count, day_close] }
+  - name: current_events
+    description: The newest trusted version of each business event.
+  - name: through_day
+    description: One row with the last day that gold covers.
+  - name: gaps
+    description: Missing messages and the period they could have changed.
+  - name: daily_inventory
+    description: Closing stock per store, SKU and day. Trust it only if status is verified.
+    columns:
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: { values: [verified, suspect] }
+
+unit_tests:
+  - name: lost_message_makes_stock_suspect_until_the_next_count
+    description: Message 3 is missing. Day 1 wasn't closed, so it may have been sent on day 1 or 2.
+    model: daily_inventory
+    given:
+      - input: ref('through_day')
+        rows:
+          - { day: "2026-01-03" }
+      - input: ref('gaps')
+        rows:
+          - { store_id: s1, affects_from: "2026-01-01", resolved_from: "2026-01-02 09:00:00" }
+      - input: ref('current_events')
+        rows:
+          - { store_id: s1, sku: milk, seq: 1, type: count, quantity: 10, occurred_at: "2026-01-01 08:00:00" }
+          - { store_id: s1, sku: milk, seq: 2, type: sale, quantity: 3, occurred_at: "2026-01-01 09:00:00" }
+          - { store_id: s1, sku: milk, seq: 5, type: count, quantity: 6, occurred_at: "2026-01-03 08:00:00" }
+    expect:
+      rows:
+        - { store_id: s1, sku: milk, day: "2026-01-01", sold: 3, adjusted: 0, closing: 7, status: suspect }
+        - { store_id: s1, sku: milk, day: "2026-01-02", sold: 0, adjusted: 0, closing: 7, status: suspect }
+        - { store_id: s1, sku: milk, day: "2026-01-03", sold: 0, adjusted: -1, closing: 6, status: verified }
+
+  - name: closing_the_day_limits_how_far_back_a_gap_reaches
+    model: gaps
+    given:
+      - input: ref('through_day')
+        rows:
+          - { day: "2026-01-02" }
+      - input: ref('messages')
+        rows:
+          - { store_id: s1, seq: 1, type: count, emitted_at: "2026-01-01 08:00:00", is_contradicted: false }
+          - { store_id: s1, seq: 2, type: day_close, emitted_at: "2026-01-01 20:00:00", is_contradicted: false }
+          - { store_id: s1, seq: 4, type: day_close, emitted_at: "2026-01-02 20:00:00", is_contradicted: false }
+    expect:
+      rows:
+        - { store_id: s1, affects_from: "2026-01-02", resolved_from: "2026-01-02 20:00:00" }

@@ -43,7 +43,11 @@ class Message:
 def parse(payload: str) -> Message:
     """Validate a raw payload and normalise it, or raise ContractViolation."""
     try:
-        raw = json.loads(payload, object_pairs_hook=_unique, parse_constant=_not_json)
+        raw = json.loads(
+            payload, object_pairs_hook=_unique, parse_int=_sixty_four_bits, parse_constant=_not_json
+        )
+        if "\\ud" in payload.lower():  # perhaps half a character, which no database can store
+            json.dumps(raw, ensure_ascii=False).encode()
     except ContractViolation:
         raise
     except (ValueError, RecursionError) as error:
@@ -87,6 +91,14 @@ def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return fields
 
 
+def _sixty_four_bits(digits: str) -> int:
+    """Python reads integers of any size. Most other parsers stop here."""
+    value = int(digits)
+    if not -(2**63) <= value < 2**64:
+        raise ValueError("integer out of range")
+    return value
+
+
 def _not_json(constant: str) -> None:
     raise ValueError(f"{constant} is not JSON")
 
@@ -95,8 +107,6 @@ def _text(raw: dict[str, Any], field: str) -> str:
     value = raw.get(field)
     if not isinstance(value, str) or not value:
         raise ContractViolation(f"invalid_{field}")
-    if any("\ud800" <= character <= "\udfff" for character in value):
-        raise ContractViolation(f"invalid_{field}")  # half a character: no database can store it
     return value
 
 

@@ -1,0 +1,11 @@
+retail_ledger:
+  target: local
+  outputs:
+    local:
+      type: clickhouse
+      schema: ledger
+      host: localhost
+      port: 8123
+      user: ledger
+      password: "{{ env_var('CLICKHOUSE_PASSWORD', 'ledger') }}"
+      threads: 4

@@ -12,7 +12,7 @@ Ideas in order of expected value. None of them is built yet. Each one says how w
    *Done when:* a store that is missing from the start is reported on the first day.
 5. **Detect altered messages.** One well-formed but false message can't be recognised without help from the producer. Add an optional checksum to the contract.
    *Done when:* the simulator can deliver only the false copy, and it causes no silent errors.
-6. **Run it on a warehouse.** Port the logic to ClickHouse and dbt behind the same tests, with PostgreSQL change capture as the source. Write down what the loss of multi-table transactions costs.
-   *Done when:* both versions give identical results for the same messages.
+6. **Update the warehouse incrementally.** It rebuilds everything on each run, which takes 2 seconds for 400,000 messages. Rebuild only the stores that received something new.
+   *Done when:* a daily run on 40 million messages takes under a minute and gives the same result as a full one.
 7. **Search for failures harder.** Let a property-testing tool such as Hypothesis generate fault sequences and shrink each failure to a minimal case.
    *Done when:* it finds every deliberately introduced bug that the fixed seeds find.

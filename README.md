@@ -1,8 +1,15 @@
 # Retail Inventory Ledger
 
+[![CI](https://github.com/Makasz/retail-inventory-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/Makasz/retail-inventory-ledger/actions/workflows/ci.yml)
+
 Works out how much stock each store has, from events that arrive duplicated, late, out of order, corrected, or not at all. When a missing event could have changed a balance, that balance is marked `suspect`.
 
-Python and SQLite, with no runtime dependencies:
+There are two versions, and a check that they agree on every balance:
+
+- **Reference:** Python and SQLite, with no runtime dependencies. Small enough to read in one sitting.
+- **[Warehouse](warehouse/):** PostgreSQL change capture, Redpanda, ClickHouse and dbt.
+
+Try the reference version first:
 
 ```bash
 make demo
@@ -67,6 +74,8 @@ ledger.on_hand("store-01", "SKU-007", at="2026-01-10T12:00:00", known_at="2026-0
 - Updating incrementally gives the same result as rebuilding from bronze, in any arrival order.
 - Gold agrees with a separate SQL implementation of the same balance.
 
+`make warehouse-check` then sends 25 of these histories and about 370 deliberately awkward payloads through the warehouse, and compares every balance, gap and quarantined message with the reference.
+
 The reference balances come from the simulator, which shares no logic with the pipeline.
 
 ## Performance
@@ -75,10 +84,11 @@ The reference balances come from the simulator, which shares no logic with the p
 
 | | Time |
 |---|---|
-| Full rebuild | 21.3 s |
-| Update for the last day | 2.9 s |
+| Full rebuild | 12.0 s |
+| Update for the last day | 2.0 s |
+| Full rebuild in the warehouse (`dbt run`) | 2.0 s |
 
-Both give identical results. The update still reads the full history of each affected store to resolve versions and gaps, so its cost grows with that history. Limiting that read is the next improvement to make.
+All three give identical results. The SQLite update still reads the full history of each affected store, so its cost grows with that history. The warehouse rebuilds everything as fast as SQLite updates one day, so it has no incremental logic yet. [Decision 5](docs/decisions/0005-warehouse.md) explains when that should change.
 
 ## Limits
 
@@ -86,7 +96,7 @@ Both give identical results. The update still reads the full history of each aff
 - **A store that has never sent anything is invisible.** There is no list of expected stores.
 - **Suspicion is broad.** Sequence numbers belong to the store, so one lost message casts doubt on every SKU there until its next count. In the demo, 982 balances are suspect and 75 of them are wrong.
 - **Corrections must be sent on the day of the event.** [Decision 2](docs/decisions/0002-bounded-gaps.md) explains why.
-- **Single writer, single machine.** [Decision 1](docs/decisions/0001-sqlite.md) covers what would move to a warehouse.
+- **The warehouse setup is for local use and CI.** One node each, public passwords and no monitoring.
 
 Ideas for what comes next are in the [roadmap](ROADMAP.md).
 
@@ -96,5 +106,6 @@ Ideas for what comes next are in the [roadmap](ROADMAP.md).
 2. [Gaps are bounded in time](docs/decisions/0002-bounded-gaps.md)
 3. [Contradictions are treated as missing](docs/decisions/0003-contradictions.md)
 4. [One reading of every payload](docs/decisions/0004-strict-contract.md)
+5. [The warehouse version rebuilds everything](docs/decisions/0005-warehouse.md)
 
 Built with AI coding agents working to the rules in [AGENTS.md](AGENTS.md). All data is synthetic.

@@ -7,5 +7,5 @@
 **Consequences**
 
 - No payload can block other stores.
-- The rules are simple enough to write again in SQL, so another engine can apply the same contract.
+- The rules are simple enough to write again in SQL, and the warehouse does. Comparing the two on awkward payloads found three more differences: ClickHouse turned numbers into text, read integers beyond 2⁶³ as 0, and rejected any integer beyond 64 bits that Python accepted in a field nobody reads. Each side was corrected.
 - A producer that sends unpadded dates is now rejected. None of the simulated stores does.
