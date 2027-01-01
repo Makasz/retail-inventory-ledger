@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import astuple, dataclass
 from datetime import datetime
 from typing import Any
 
 MOVEMENTS = {"receipt": 1, "sale": -1}
 TYPES = {*MOVEMENTS, "count", "day_close"}
+LARGEST_INTEGER = 2**31 - 1
+TIMESTAMP = re.compile(r"20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d", re.ASCII)
 
 
 class ContractViolation(ValueError):
@@ -40,19 +43,18 @@ class Message:
 def parse(payload: str) -> Message:
     """Validate a raw payload and normalise it, or raise ContractViolation."""
     try:
-        raw = json.loads(payload)
-    except json.JSONDecodeError as error:
+        raw = json.loads(payload, object_pairs_hook=_unique, parse_constant=_not_json)
+    except ContractViolation:
+        raise
+    except (ValueError, RecursionError) as error:
         raise ContractViolation("malformed_json") from error
     if not isinstance(raw, dict):
         raise ContractViolation("malformed_json")
 
-    match raw.get("schema_version"):
-        case 1:
-            quantity_field = "qty"
-        case 2:
-            quantity_field = "quantity"
-        case _:
-            raise ContractViolation("unsupported_schema")
+    schema_version = raw.get("schema_version")
+    if type(schema_version) is not int or schema_version not in (1, 2):
+        raise ContractViolation("unsupported_schema")
+    quantity_field = "qty" if schema_version == 1 else "quantity"
 
     kind = _text(raw, "type")
     if kind not in TYPES:
@@ -77,16 +79,34 @@ def parse(payload: str) -> Message:
     return message
 
 
+def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Parsers disagree on which value of a repeated field counts, so accept neither."""
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ContractViolation("repeated_field")
+    return fields
+
+
+def _not_json(constant: str) -> None:
+    raise ValueError(f"{constant} is not JSON")
+
+
 def _text(raw: dict[str, Any], field: str) -> str:
     value = raw.get(field)
     if not isinstance(value, str) or not value:
         raise ContractViolation(f"invalid_{field}")
+    if any("\ud800" <= character <= "\udfff" for character in value):
+        raise ContractViolation(f"invalid_{field}")  # half a character: no database can store it
     return value
 
 
 def _integer(raw: dict[str, Any], field: str, *, minimum: int) -> int:
     value = raw.get(field)
-    if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or not minimum <= value <= LARGEST_INTEGER
+    ):
         raise ContractViolation(f"invalid_{field}")
     return value
 
@@ -95,7 +115,9 @@ def _timestamp(raw: dict[str, Any], field: str) -> str:
     """Store-local time as YYYY-MM-DDTHH:MM:SS, so that string order is time order."""
     value = _text(raw, field)
     try:
-        parsed = datetime.strptime(value, "%Y-%m-%dT%H:%M:%S")
+        if not TIMESTAMP.fullmatch(value):
+            raise ValueError(value)
+        datetime.fromisoformat(value)
     except ValueError as error:
         raise ContractViolation(f"invalid_{field}") from error
-    return parsed.isoformat()
+    return value
