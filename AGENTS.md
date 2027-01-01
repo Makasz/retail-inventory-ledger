@@ -12,9 +12,11 @@ Run `make check`. For changes to `ledger.py` or `contract.py`, also:
 2. Break the line you changed on purpose, and confirm that a test fails. If none does, add one.
 3. Run `make bench`, and update the README if the figures have moved.
 
+For changes to the rules in either version, also run `make warehouse-up warehouse-check`. Both versions must change together. If they disagree, find out which one is wrong before you change either.
+
 ## Constraints
 
-- No runtime dependencies.
+- The package in `src/` has no runtime dependencies. Those of `warehouse/` are an optional extra.
 - Bronze is append-only. Silver and gold must be reproducible from it with `rebuild()`.
 - Results must not depend on the order in which messages arrive.
 - The simulator computes its reference without importing pipeline logic. Keep it that way, or the tests will only compare the code with itself.

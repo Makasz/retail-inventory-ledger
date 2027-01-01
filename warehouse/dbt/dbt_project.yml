@@ -1,0 +1,19 @@
+name: retail_ledger
+version: "1.0.0"
+profile: retail_ledger
+model-paths: [models]
+macro-paths: [macros]
+test-paths: [tests]
+
+vars:
+  # The last day that stores should have reported. Empty means the newest day seen.
+  through_day: ""
+
+models:
+  retail_ledger:
+    +materialized: table
+    silver: { +schema: silver }
+    gold: { +schema: gold }
+
+flags:
+  send_anonymous_usage_stats: false

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,12 +8,13 @@ version = "0.1.0"
 description = "Correct store inventory from duplicated, late, corrected and missing events"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Mikołaj Leśny" }]
 dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+warehouse = ["dbt-core>=1.12,<2", "dbt-clickhouse>=1.10,<2", "clickhouse-connect>=0.10", "psycopg[binary]>=3.2"]
 
 [project.scripts]
 retail-ledger = "retail_ledger.cli:main"

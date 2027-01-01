@@ -1,5 +1,7 @@
 # 1. SQLite instead of a distributed stack
 
+*Later: [decision 5](0005-warehouse.md) adds a warehouse version. This one remains the reference.*
+
 **Context.** A production version would probably use change data capture, a message broker and a warehouse. The difficult part here is the correctness logic, and none of those tools supplies it.
 
 **Decision.** Use Python's standard library and SQLite. Anyone can clone the repository and check its claims in seconds.

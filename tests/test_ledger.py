@@ -126,8 +126,9 @@ def test_old_schema_is_equivalent():
         (message(2, "sale", 3, "01T09:00", note=float("nan")), "malformed_json"),
         (message(2, "sale", 3, "01T09:00")[:-1] + ', "quantity": 1}', "repeated_field"),
         (message(2, "sale", 3, "01T09:00", schema_version=True), "unsupported_schema"),
-        (message(2, "sale", 10**20, "01T09:00"), "invalid_quantity"),
-        (message(2, "sale", 3, "01T09:00", sku="\ud800"), "invalid_sku"),
+        (message(2, "sale", 10**20, "01T09:00"), "malformed_json"),
+        (message(2, "sale", 2**31, "01T09:00"), "invalid_quantity"),
+        (message(2, "sale", 3, "01T09:00", sku="\ud800"), "malformed_json"),
         (message(2, "sale", 3, "01T09:00", occurred_at="2026-1-1T09:00:00"), "invalid_occurred_at"),
         (
             message(2, "sale", 3, "01T09:00", occurred_at="1026-01-01T09:00:00"),
