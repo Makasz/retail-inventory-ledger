@@ -74,7 +74,7 @@ ledger.on_hand("store-01", "SKU-007", at="2026-01-10T12:00:00", known_at="2026-0
 - Updating incrementally gives the same result as rebuilding from bronze, in any arrival order.
 - Gold agrees with a separate SQL implementation of the same balance.
 
-`make warehouse-check` then sends 25 of these histories and about 370 deliberately awkward payloads through the warehouse, and compares every balance, gap and quarantined message with the reference.
+`make warehouse-check` then sends 25 of these histories and about 460 deliberately awkward payloads through the warehouse, and compares every balance, gap and quarantined message with the reference.
 
 The reference balances come from the simulator, which shares no logic with the pipeline.
 

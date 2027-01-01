@@ -58,7 +58,7 @@ def hostile_payloads() -> list[str]:
             "1999-01-05T09:00:00",
             "2099-12-31T23:59:59",
             "2100-01-01T00:00:00",
-            "２026-01-05T09:00:00",
+            "２026-01-05T09:00:00",  # starts with a full-width digit
         ),
     ]
     payloads = [json.dumps({**good, field: value}) for field in good for value in values]
@@ -134,11 +134,10 @@ class Warehouse:
         return [tuple(row) for row in self.clickhouse.query(sql).result_rows]
 
     def receive(self, batches: list[Batch]) -> None:
-        with self.postgres.transaction(), self.postgres.cursor() as cursor:
-            with cursor.copy("COPY inbox FROM STDIN") as copy:
-                for batch in batches:
-                    for position, payload in enumerate(batch.payloads):
-                        copy.write_row((batch.batch_id, position, batch.received_at, payload))
+        with self.postgres.cursor() as cursor, cursor.copy("COPY inbox FROM STDIN") as copy:
+            for batch in batches:
+                for position, payload in enumerate(batch.payloads):
+                    copy.write_row((batch.batch_id, position, batch.received_at, payload))
         self.postgres.commit()
 
     def start_capture(self) -> None:
@@ -242,10 +241,10 @@ def compare(warehouse: Warehouse, batches: list[Batch], through_day: str, stage:
     for name, rows in expected.items():
         missing, extra = rows - actual[name], actual[name] - rows
         same &= not missing and not extra
-        different = f"{missing.total()} missing, {extra.total()} unexpected"
-        print(
-            f"  {name:<22}{rows.total():>8,}  {'identical' if not missing and not extra else different}"
-        )
+        verdict = f"{missing.total()} missing, {extra.total()} unexpected"
+        if not missing and not extra:
+            verdict = "identical"
+        print(f"  {name:<22}{rows.total():>8,}  {verdict}")
         for label, examples in (("ledger", missing), ("warehouse", extra)):
             for row in sorted(examples, key=str)[:5]:
                 print(f"    only in {label}: {row}")
