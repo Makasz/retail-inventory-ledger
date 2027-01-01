@@ -120,6 +120,23 @@ def test_old_schema_is_equivalent():
             message(2, "sale", 3, "02T09:00", occurred_at="2026-01-01T10:00:00"),
             "cross_day_message",
         ),
+        # Each of these once stopped the pipeline for every store, or was read two ways.
+        ("[" * 200_000, "malformed_json"),
+        ('{"schema_version": ' + "9" * 5_000 + "}", "malformed_json"),
+        (message(2, "sale", 3, "01T09:00", note=float("nan")), "malformed_json"),
+        (message(2, "sale", 3, "01T09:00")[:-1] + ', "quantity": 1}', "repeated_field"),
+        (message(2, "sale", 3, "01T09:00", schema_version=True), "unsupported_schema"),
+        (message(2, "sale", 10**20, "01T09:00"), "invalid_quantity"),
+        (message(2, "sale", 3, "01T09:00", sku="\ud800"), "invalid_sku"),
+        (message(2, "sale", 3, "01T09:00", occurred_at="2026-1-1T09:00:00"), "invalid_occurred_at"),
+        (
+            message(2, "sale", 3, "01T09:00", occurred_at="1026-01-01T09:00:00"),
+            "invalid_occurred_at",
+        ),
+        (
+            message(2, "sale", 3, "01T09:00", occurred_at="2026-02-30T09:00:00"),
+            "invalid_occurred_at",
+        ),
     ],
 )
 def test_bad_payload_is_quarantined_and_leaves_the_balance_suspect(payload, reason):

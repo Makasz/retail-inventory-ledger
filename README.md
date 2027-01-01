@@ -95,5 +95,6 @@ Ideas for what comes next are in the [roadmap](ROADMAP.md).
 1. [SQLite instead of a distributed stack](docs/decisions/0001-sqlite.md)
 2. [Gaps are bounded in time](docs/decisions/0002-bounded-gaps.md)
 3. [Contradictions are treated as missing](docs/decisions/0003-contradictions.md)
+4. [One reading of every payload](docs/decisions/0004-strict-contract.md)
 
 Built with AI coding agents working to the rules in [AGENTS.md](AGENTS.md). All data is synthetic.
