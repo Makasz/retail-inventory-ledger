@@ -88,6 +88,8 @@ Both give identical results. The update still reads the full history of each aff
 - **Corrections must be sent on the day of the event.** [Decision 2](docs/decisions/0002-bounded-gaps.md) explains why.
 - **Single writer, single machine.** [Decision 1](docs/decisions/0001-sqlite.md) covers what would move to a warehouse.
 
+Ideas for what comes next are in the [roadmap](ROADMAP.md).
+
 ## Design decisions
 
 1. [SQLite instead of a distributed stack](docs/decisions/0001-sqlite.md)
